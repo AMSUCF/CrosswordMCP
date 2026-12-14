@@ -1,0 +1,87 @@
+{
+ "version": "http://ipuz.org/v2",
+ "kind": [
+  "http://ipuz.org/crossword#1"
+ ],
+ "title": "Tiny Test",
+ "author": "CrosswordMCP test harness",
+ "copyright": "Original puzzle for the CrosswordMCP test harness. MIT licence, like the code.",
+ "dimensions": {
+  "width": 4,
+  "height": 3
+ },
+ "puzzle": [
+  [
+   1,
+   2,
+   3,
+   "#"
+  ],
+  [
+   4,
+   0,
+   0,
+   5
+  ],
+  [
+   6,
+   0,
+   0,
+   0
+  ]
+ ],
+ "solution": [
+  [
+   "B",
+   "A",
+   "T",
+   "#"
+  ],
+  [
+   "A",
+   "R",
+   "E",
+   "A"
+  ],
+  [
+   "T",
+   "E",
+   "N",
+   "T"
+  ]
+ ],
+ "clues": {
+  "Across": [
+   [
+    1,
+    "Flying mammal"
+   ],
+   [
+    4,
+    "Length times width"
+   ],
+   [
+    6,
+    "Camper's shelter"
+   ]
+  ],
+  "Down": [
+   [
+    1,
+    "Cricket ___"
+   ],
+   [
+    2,
+    "\"We ___ the champions\""
+   ],
+   [
+    3,
+    "X, in Rome"
+   ],
+   [
+    5,
+    "@ sign"
+   ]
+  ]
+ }
+}

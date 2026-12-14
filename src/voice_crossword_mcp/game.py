@@ -12,6 +12,7 @@ import time
 from typing import Any
 
 from . import speech
+from .policy import Policy
 from .puzzle import STANDARD_GROUPS, Clue, Coord, Puzzle
 
 STEPS = ("stay", "next", "previous", "next_unfilled", "previous_unfilled")
@@ -28,9 +29,11 @@ def _key(coord: Coord) -> str:
 
 
 class Game:
-    def __init__(self, puzzle: Puzzle, source: str, state: dict[str, Any] | None = None) -> None:
+    def __init__(self, puzzle: Puzzle, source: str, state: dict[str, Any] | None = None,
+                 policy: Policy | None = None) -> None:
         self.puzzle = puzzle
         self.source = source
+        self.policy = policy or Policy()
         state = state or {}
         self.fill: dict[Coord, str] = {}
         for key, value in (state.get("fill") or {}).items():
@@ -362,6 +365,7 @@ class Game:
         return {"ok": True, "puzzle_id": p.id, "title": p.title, "author": p.author,
                 "copyright": p.copyright, "notes": p.notes, "progress": self._progress(),
                 "current_clue": current.name, "auto_check": self.auto_check,
+                "overwrite_policy": self.policy.overwrite, "reveal_policy": self.policy.reveals,
                 "phonetic_spelling": self.phonetic, "squares_revealed": len(self.revealed),
                 "times_checked": self.checks, "say": say}
 
@@ -396,7 +400,33 @@ class Game:
                             f"{speech.letter(old, self.phonetic)} to {speech.letter(value, self.phonetic)}")
         return None
 
-    def enter_answer(self, answer: str, ref: str | None = None) -> dict[str, Any]:
+    def _conflicts(self, clue: Clue, values: dict[int, str]) -> list[str]:
+        """Crossing letters that writing ``values`` (0-based position -> letter) would change."""
+        notes = []
+        for pos, value in values.items():
+            coord = clue.cells[pos]
+            old = self.fill.get(coord)
+            if old and old != value:
+                for cid, other_pos in self.puzzle.clues_at(coord):
+                    if cid != clue.id:
+                        notes.append(f"letter {other_pos + 1} of {self.puzzle.clue(cid).name} from "
+                                     f"{speech.letter(old, self.phonetic)} to {speech.letter(value, self.phonetic)}")
+        return notes
+
+    def _ask_first(self, clue: Clue, values: dict[int, str], what: str, overwrite: bool) -> dict[str, Any] | None:
+        """Under the 'ask' overwrite policy, refuse (and ask) before changing crossing letters."""
+        if self.policy.overwrite != "ask" or overwrite:
+            return None
+        notes = self._conflicts(clue, values)
+        if not notes:
+            return None
+        self.current = clue.id
+        return {"ok": False, "needs_confirmation": True, "clue": clue.name, "conflicts": notes,
+                "say": f"{what} would change {speech.join(notes)}. Nothing was entered yet. "
+                       "Should I change "
+                       f"{'it' if len(notes) == 1 else 'them'}?"}
+
+    def enter_answer(self, answer: str, ref: str | None = None, overwrite: bool = False) -> dict[str, Any]:
         clue = self.find_clue(ref)
         chars = [ch for ch in answer.upper() if ch.isalnum()]
         n = len(clue.cells)
@@ -414,6 +444,10 @@ class Game:
             else:
                 raise GameError(f"{''.join(chars)} has {speech.plural(len(chars), 'letter')}, but "
                                 f"{clue.name} has {speech.plural(n, 'square')}. Nothing was entered.")
+        asked = self._ask_first(clue, dict(enumerate(values)),
+                                f"Entering {''.join(values)} in {clue.name}", overwrite)
+        if asked:
+            return asked
         changes = [note for i, v in enumerate(values) if (note := self._put(clue, i, v))]
         self.current = clue.id
         say = f"{clue.name} is now {speech.spell(values, self.phonetic)}."
@@ -423,7 +457,8 @@ class Game:
                 "changed_crossings": len(changes), "progress": self._progress(),
                 "say": f"{say} {self._after_write(clue)}".strip()}
 
-    def set_letter(self, position: int, letter: str, ref: str | None = None) -> dict[str, Any]:
+    def set_letter(self, position: int, letter: str, ref: str | None = None,
+                   overwrite: bool = False) -> dict[str, Any]:
         clue = self.find_clue(ref)
         n = len(clue.cells)
         if not 1 <= position <= n:
@@ -431,6 +466,11 @@ class Game:
         value = "".join(ch for ch in letter.upper() if ch.isalnum())
         if not value or len(value) > MAX_CELL_CHARS:
             raise GameError("Give me a single letter for that square. To clear it, erase it instead.")
+        asked = self._ask_first(clue, {position - 1: value},
+                                f"Putting {speech.letter(value, self.phonetic)} in letter {position} of {clue.name}",
+                                overwrite)
+        if asked:
+            return asked
         note = self._put(clue, position - 1, value)
         self.current = clue.id
         say = (f"Letter {position} of {clue.name} is now {speech.letter(value, self.phonetic)}. "
@@ -532,9 +572,18 @@ class Game:
                 "correct": not wrong_cells and not blanks, "say": say}
 
     def reveal(self, scope: str = "letter", ref: str | None = None,
-               position: int | None = None) -> dict[str, Any]:
+               position: int | None = None, confirm: bool = False) -> dict[str, Any]:
         if not self.puzzle.has_solution:
             raise GameError("This puzzle file doesn't include its solution, so there is nothing to reveal.")
+        if scope != "letter" and self.policy.reveals == "letters":
+            raise GameError("I can only reveal one letter at a time. Ask for a letter, or hear the "
+                            "crossing clues instead.")
+        if scope != "letter" and self.policy.reveals == "confirm" and not confirm:
+            what = ("the whole solution" if scope == "puzzle"
+                    else f"the whole answer to {self.find_clue(ref).name}")
+            return {"ok": False, "needs_confirmation": True, "scope": scope,
+                    "say": f"That would give away {what}. Nothing is revealed yet. "
+                           "Do you want me to reveal it?"}
         cells = self.puzzle.cells
         if scope == "puzzle":
             for coord, cell in cells.items():

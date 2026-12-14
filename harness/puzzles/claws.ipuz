@@ -1,0 +1,104 @@
+{
+ "version": "http://ipuz.org/v2",
+ "kind": [
+  "http://ipuz.org/crossword#1"
+ ],
+ "title": "Claws",
+ "author": "CrosswordMCP test harness",
+ "copyright": "Original puzzle for the CrosswordMCP test harness. MIT licence, like the code.",
+ "notes": "",
+ "dimensions": {
+  "width": 4,
+  "height": 4
+ },
+ "puzzle": [
+  [
+   1,
+   2,
+   3,
+   4
+  ],
+  [
+   5,
+   0,
+   0,
+   0
+  ],
+  [
+   6,
+   0,
+   0,
+   0
+  ],
+  [
+   7,
+   0,
+   0,
+   0
+  ]
+ ],
+ "solution": [
+  [
+   "C",
+   "L",
+   "A",
+   "W"
+  ],
+  [
+   "R",
+   "A",
+   "G",
+   "E"
+  ],
+  [
+   "E",
+   "V",
+   "E",
+   "R"
+  ],
+  [
+   "W",
+   "A",
+   "D",
+   "E"
+  ]
+ ],
+ "clues": {
+  "Across": [
+   [
+    1,
+    "Cat's scratcher"
+   ],
+   [
+    5,
+    "Fury"
+   ],
+   [
+    6,
+    "At any time"
+   ],
+   [
+    7,
+    "Walk through shallow water"
+   ]
+  ],
+  "Down": [
+   [
+    1,
+    "Ship's team"
+   ],
+   [
+    2,
+    "Volcano output"
+   ],
+   [
+    3,
+    "Like fine cheese"
+   ],
+   [
+    4,
+    "Past form of 'are'"
+   ]
+  ]
+ }
+}

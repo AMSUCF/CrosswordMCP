@@ -145,6 +145,8 @@ profanity or adult humour.
 | `PORT` | HTTP mode: port to listen on. Default 8000 |
 | `VOICE_CROSSWORD_HOME` | Where saves, cache and library live. Default `~/.voice-crossword` |
 | `VOICE_CROSSWORD_ALLOWED_HOSTS` | Extra hostnames, comma-separated, that puzzle links may be downloaded from. Default is crosswordnexus.com only |
+| `VOICE_CROSSWORD_OVERWRITE` | `announce` (default): entering an answer replaces crossing letters and says which. `ask`: nothing that would change a crossing letter is written until the player agrees. Also `--overwrite` |
+| `VOICE_CROSSWORD_REVEALS` | `prompt` (default): reveals are limited by the host's instructions only. `confirm`: a whole answer or the full solution is revealed only after the player confirms. `letters`: single letters only. Also `--reveals` |
 
 ## Development
 
@@ -156,6 +158,11 @@ pytest
 The tests use a tiny original puzzle and need no network. The code is in `src/voice_crossword_mcp/`:
 `puzzle.py` (ipuz and JPZ parsing), `speech.py` (wording), `game.py` (the game and its spoken
 results), `nexus.py` (Crossword Nexus listing and download), `store.py` (files on disk) and
-`server.py` (the MCP tools, the access-token gate and the command line).
+`server.py` (the MCP tools, the access-token gate and the command line), with the overwrite and
+reveal settings in `policy.py`.
+
+`harness/` runs simulated solving sessions (a scripted or model-played blind solver, planted
+mishearings and wrong guesses) against each setting and against a no-tools baseline, and scores
+them. `python -m harness run` needs no key; see [harness/README.md](harness/README.md).
 
 Code licence: MIT.

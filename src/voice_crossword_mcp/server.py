@@ -23,6 +23,7 @@ from pydantic import Field
 
 from . import nexus, speech
 from .game import Game, GameError
+from .policy import OVERWRITE_MODES, REVEAL_MODES, Policy
 from .puzzle import UnsupportedPuzzle, parse_puzzle, slugify
 from .store import SAFE_NAME, Store, default_home
 
@@ -67,6 +68,8 @@ _player: contextvars.ContextVar[str] = contextvars.ContextVar("player", default=
 _stores: dict[str, Store] = {}
 _games: dict[str, Game] = {}
 PLAYER_HEADER = "x-crossword-player"
+# Design switches (see policy.py). Read from the environment; --overwrite / --reveals override.
+POLICY = Policy.from_env()
 
 ClueRef = Annotated[str | None, Field(
     description="Which clue, as the player would say it: '17 Across', '17A', '5 down', or "
@@ -91,7 +94,7 @@ def game() -> Game:
         data = store().find_file(state["source"]) if state and state.get("source") else None
         if not state or data is None:
             raise GameError("No puzzle is open yet. Ask me to list puzzles, or name one to open.")
-        _games[name] = Game(parse_puzzle(data, state["source"]), state["source"], state)
+        _games[name] = Game(parse_puzzle(data, state["source"]), state["source"], state, policy=POLICY)
     return _games[name]
 
 
@@ -324,7 +327,7 @@ async def crossword_open_puzzle(
     if restart:
         store().delete_game(puzzle.id)
     state = store().load_game(puzzle.id)
-    _games[name] = Game(puzzle, filename, state)
+    _games[name] = Game(puzzle, filename, state, policy=POLICY)
     return _games[name].intro(resumed=bool(state and state.get("fill")))
 
 
@@ -424,15 +427,21 @@ async def crossword_enter_answer(
         description="The whole answer, e.g. 'SPAM' or 'ice cream'. Spaces and punctuation are ignored.",
         min_length=1, max_length=120)],
     clue: ClueRef = None,
+    overwrite: Annotated[bool, Field(
+        description="Pass true only after the player has agreed to change crossing letters that a "
+                    "previous result asked about (\"needs_confirmation\").")] = False,
 ) -> dict[str, Any]:
     """Write a whole answer into an entry, replacing whatever was there.
 
     The answer must have exactly as many letters as the entry has squares; otherwise
     nothing is written and `say` explains the mismatch. `say` spells back what was
     entered, mentions any crossing letters it changed, says whether it is right if
-    check-as-you-go is on, and announces when the puzzle is complete.
+    check-as-you-go is on, and announces when the puzzle is complete. If the server is
+    set to ask before changing crossing letters, a conflicting entry returns "ok": false
+    with "needs_confirmation": true and a question in `say`; ask the player, and only if
+    they agree, call again with overwrite true.
     """
-    return game().enter_answer(answer, clue)
+    return game().enter_answer(answer, clue, overwrite)
 
 
 @mcp.tool(name="crossword_set_letter", title="Enter one letter", annotations=WRITE)
@@ -442,12 +451,16 @@ async def crossword_set_letter(
     position: Position,
     letter: Annotated[str, Field(description="The letter to put in that square, e.g. 'A'.", min_length=1, max_length=10)],
     clue: ClueRef = None,
+    overwrite: Annotated[bool, Field(
+        description="Pass true only after the player has agreed to change a crossing letter that a "
+                    "previous result asked about (\"needs_confirmation\").")] = False,
 ) -> dict[str, Any]:
     """Write a single letter into one square of an entry.
 
     Use for "the third letter is A", or for a rebus square that holds several letters.
+    Like crossword_enter_answer, it may ask first before changing a crossing letter.
     """
-    return game().set_letter(position, letter, clue)
+    return game().set_letter(position, letter, clue, overwrite)
 
 
 @mcp.tool(name="crossword_erase", title="Erase an entry or a letter", annotations=ERASE)
@@ -494,13 +507,19 @@ async def crossword_reveal(
     position: Annotated[int | None, Field(
         description="For scope 'letter': which position (from 1). Leave out to reveal the first square "
                     "that is empty or wrong.", ge=1, le=60)] = None,
+    confirm: Annotated[bool, Field(
+        description="For scope 'clue' or 'puzzle': pass true only after the player has confirmed they "
+                    "want that much revealed, if a previous result asked (\"needs_confirmation\").")] = False,
 ) -> dict[str, Any]:
     """Fill in the correct letters and say them. Only call when the player asks for a reveal.
 
     This is the only tool that exposes the solution. For scope 'clue' the result
     includes `entry`, the answer as a word, so it can be pronounced as well as spelled.
+    Depending on how the server is set up, a whole-answer or full-solution reveal may
+    return "needs_confirmation" (ask the player, then call again with confirm true) or
+    may be refused, leaving single letters only.
     """
-    return game().reveal(scope, clue, position)
+    return game().reveal(scope, clue, position, confirm)
 
 
 @mcp.tool(name="crossword_set_options", title="Change how the game talks", annotations=WRITE)
@@ -645,7 +664,18 @@ def main() -> None:
     parser.add_argument("--allow-origin", action="append", default=[], metavar="ORIGIN",
                         help="without tokens: a browser Origin allowed to call the server (repeatable)")
     parser.add_argument("--make-token", action="store_true", help="print a new random access token and exit")
+    parser.add_argument("--overwrite", choices=OVERWRITE_MODES, default=None,
+                        help="when an entry would change a crossing letter: 'announce' writes it and says so "
+                             "(default), 'ask' writes nothing until the player agrees "
+                             "(or set VOICE_CROSSWORD_OVERWRITE)")
+    parser.add_argument("--reveals", choices=REVEAL_MODES, default=None,
+                        help="'prompt' leaves whole-answer reveals to the host prompt (default), 'confirm' makes "
+                             "the server require a confirmation, 'letters' allows single letters only "
+                             "(or set VOICE_CROSSWORD_REVEALS)")
     args = parser.parse_args()
+
+    global POLICY
+    POLICY = Policy(overwrite=args.overwrite or POLICY.overwrite, reveals=args.reveals or POLICY.reveals)
 
     if args.make_token:
         print(secrets.token_urlsafe(24))

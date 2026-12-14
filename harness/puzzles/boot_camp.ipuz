@@ -1,0 +1,104 @@
+{
+ "version": "http://ipuz.org/v2",
+ "kind": [
+  "http://ipuz.org/crossword#1"
+ ],
+ "title": "Boot Camp",
+ "author": "CrosswordMCP test harness",
+ "copyright": "Original puzzle for the CrosswordMCP test harness. MIT licence, like the code.",
+ "notes": "",
+ "dimensions": {
+  "width": 4,
+  "height": 4
+ },
+ "puzzle": [
+  [
+   1,
+   2,
+   3,
+   4
+  ],
+  [
+   5,
+   0,
+   0,
+   0
+  ],
+  [
+   6,
+   0,
+   0,
+   0
+  ],
+  [
+   7,
+   0,
+   0,
+   0
+  ]
+ ],
+ "solution": [
+  [
+   "B",
+   "O",
+   "O",
+   "T"
+  ],
+  [
+   "E",
+   "N",
+   "V",
+   "Y"
+  ],
+  [
+   "S",
+   "T",
+   "E",
+   "P"
+  ],
+  [
+   "T",
+   "O",
+   "N",
+   "E"
+  ]
+ ],
+ "clues": {
+  "Across": [
+   [
+    1,
+    "Hiking footwear"
+   ],
+   [
+    5,
+    "Green-eyed feeling"
+   ],
+   [
+    6,
+    "Stair part"
+   ],
+   [
+    7,
+    "Musical sound"
+   ]
+  ],
+  "Down": [
+   [
+    1,
+    "Top-notch"
+   ],
+   [
+    2,
+    "Upon"
+   ],
+   [
+    3,
+    "Baking appliance"
+   ],
+   [
+    4,
+    "Kind or sort"
+   ]
+  ]
+ }
+}
